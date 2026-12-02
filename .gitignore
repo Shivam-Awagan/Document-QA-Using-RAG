@@ -1,0 +1,87 @@
+
+# ==============================
+# Environment Variables / Secrets
+# ==============================
+.env
+.env.*
+!.env_example
+!.env.example
+
+# ==============================
+# Python Virtual Environment
+# ==============================
+.Rvenv/
+Rvenv/
+venv/
+.venv/
+env/
+
+# ==============================
+# Python Cache
+# ==============================
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ==============================
+# React / Node.js / Vite
+# ==============================
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ==============================
+# Uploaded PDFs / Runtime Data
+# ==============================
+data/
+uploads/
+
+# ==============================
+# ML Models / Embedding Cache
+# ==============================
+.cache/
+huggingface/
+sentence_transformers/
+*.pt
+*.pth
+*.pkl
+*.pickle
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
+
+# ==============================
+# Local Database Files
+# ==============================
+*.db
+*.sqlite
+*.sqlite3
+
+# ==============================
+# Git
+# ==============================
+.git/
+
+# ==============================
+# IDE
+# ==============================
+.vscode/
+.idea/
+
+# ==============================
+# Operating System
+# ==============================
+.DS_Store
+Thumbs.db
