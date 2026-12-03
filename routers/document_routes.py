@@ -105,7 +105,7 @@ def delete_document(
         if file_path.exists():
             file_path.unlink()
 
-        # Delete document record from PostgreSQL
+        # Delete document record from MySQL
         db.delete(document)
         db.commit()
 

@@ -148,7 +148,8 @@ class RAGPipeline:
         question: str,
         top_k: int = None,
         namespace: Optional[str] = None,
-        source_filter: Optional[str] = None
+        source_filter: Optional[str] = None,
+        response_language: str = "English"
     ) -> Dict:
         """
         Full RAG flow:
@@ -176,7 +177,8 @@ class RAGPipeline:
 
         answer = self.generator.generate(
             question,
-            matches
+            matches,
+            
         )
 
         return {

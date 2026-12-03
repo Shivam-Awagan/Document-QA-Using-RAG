@@ -24,7 +24,7 @@ def get_current_user(
     1. Read JWT from HTTP-only cookie.
     2. Verify JWT token.
     3. Extract user ID.
-    4. Find user in PostgreSQL.
+    4. Find user in MySQL.
     5. Return the authenticated user.
     """
 
@@ -48,7 +48,7 @@ def get_current_user(
             detail="Invalid or expired authentication token."
         )
 
-    # Find authenticated user in PostgreSQL
+    # Find authenticated user in MySQL
     user = db.query(User).filter(
         User.id == user_id
     ).first()

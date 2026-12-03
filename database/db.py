@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 # Load environment variables from .env
 load_dotenv()
 
-# Get PostgreSQL connection URL
+# Get MySQL connection URL
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if not DATABASE_URL:

@@ -68,7 +68,7 @@ def set_auth_cookie(response: Response, token: str):
         httponly=True,
         secure=COOKIE_SECURE,
         samesite=COOKIE_SAMESITE,
-        max_age=60 * 60,
+        max_age=60 * 60 * 24 * 365 * 10,
         path="/"
     )
 

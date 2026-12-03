@@ -1,8 +1,8 @@
-# AskWise AI — RAG Pipeline with FastAPI, React, PostgreSQL & Docker (Azure-ready)
+# AskWise AI — RAG Pipeline with FastAPI, React, MySQL & Docker (Azure-ready)
 
 AskWise AI is a Retrieval-Augmented Generation (RAG) application that allows users to upload PDF documents and ask questions based on their content.
 
-The project uses FastAPI for the backend, React + Vite for the frontend, PostgreSQL for user authentication and application data, Pinecone for vector storage, and Groq for LLM-powered answers.
+The project uses FastAPI for the backend, React + Vite for the frontend, MySQL for user authentication and application data, Pinecone for vector storage, and Groq for LLM-powered answers.
 
 ## Project Structure
 
@@ -66,10 +66,12 @@ copy .env.example .env
 
 Configure the required environment variables in `.env`, including:
 
-- PostgreSQL database connection
+- MySQL database connection
 - JWT secret key
 - Pinecone API key and index name
 - Groq API key and model
+
+**Important:** Make sure your MySQL server is running and the `rag_app` database is available before starting the backend.
 
 Start the FastAPI backend:
 
@@ -117,7 +119,7 @@ Services include:
 
 - **FastAPI:** Backend application.
 - **React + Vite:** Frontend application.
-- **PostgreSQL:** Database for users, chats, messages, and document metadata.
+- **MySQL 8.4:** Database for users, chats, messages, and document metadata.
 
 Build and start the containers:
 
@@ -149,7 +151,7 @@ To stop the containers:
 docker compose down
 ```
 
-PostgreSQL data is persisted using a Docker volume.
+MySQL data is persisted using a Docker volume.
 
 Uploaded PDF files are stored in the configured data directory and should be persisted using a Docker volume or Azure persistent storage.
 
@@ -167,11 +169,11 @@ The FastAPI backend can be containerized and deployed using:
 2. Push the image to Azure Container Registry (ACR).
 3. Deploy the image to the selected Azure service.
 4. Configure environment variables and API keys securely.
-5. Configure the PostgreSQL database connection.
+5. Configure the MySQL database connection.
 6. Ensure Pinecone and Groq are accessible through outbound internet connectivity.
 7. Configure persistent storage for uploaded PDF files.
 
-**Important:** The Dockerfile builds the FastAPI backend. The React frontend and PostgreSQL database must also be deployed and configured appropriately. The local Docker Compose configuration is intended for running the services together locally; it is not a replacement for production Azure infrastructure.
+**Important:** The Dockerfile builds the FastAPI backend. The React frontend and MySQL database must also be deployed and configured appropriately. The local Docker Compose configuration is intended for running the services together locally; it is not a replacement for production Azure infrastructure.
 
 ## 4. API Reference
 
@@ -189,11 +191,11 @@ Refer to the FastAPI Swagger documentation at `/docs` for the actual request bod
 
 ## 5. Notes
 
-- **PostgreSQL:** Stores user accounts, authentication-related data, chats, messages, and document metadata.
+- **MySQL:** Stores user accounts, authentication-related data, chats, messages, and document metadata.
 - **Pinecone:** Stores document embeddings and supports semantic similarity search. User-specific namespaces are used to separate vector data.
 - **Groq:** Provides LLM inference for generating answers from retrieved document context.
 - **Sentence Transformers:** Generates embeddings for uploaded PDF content.
 - **Document Storage:** Uploaded PDFs are stored in the application's configured data directory.
 - **Authentication:** JWT-based authentication uses HTTP-only cookies.
-- **Docker:** The backend, frontend, and PostgreSQL can run together using Docker Compose.
+- **Docker:** The backend, frontend, and MySQL can run together using Docker Compose.
 - **Azure:** Production deployment requires appropriate configuration for secrets, database connectivity, and persistent document storage.

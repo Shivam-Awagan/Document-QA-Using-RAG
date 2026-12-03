@@ -1,3 +1,4 @@
+
 """
 config.py
 ---------
@@ -23,7 +24,7 @@ class Config:
     # ---------------- Embedding model ----------------
     # Any sentence-transformers model name works here.
     EMBEDDING_MODEL_NAME: str = os.getenv(
-        "EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2"
+        "EMBEDDING_MODEL_NAME", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     )
     EMBEDDING_DIMENSION: int = int(os.getenv("EMBEDDING_DIMENSION", "384"))
 

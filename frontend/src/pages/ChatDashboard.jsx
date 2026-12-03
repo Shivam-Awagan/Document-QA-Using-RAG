@@ -1,6 +1,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 const API_URL = "http://localhost:8000";
 
@@ -8,6 +10,7 @@ function ChatDashboard() {
     const navigate = useNavigate();
     const fileInputRef = useRef(null);
     const messagesEndRef = useRef(null);
+    const questionInputRef = useRef(null);
 
     // Application states
     const [chats, setChats] = useState([]);
@@ -15,6 +18,7 @@ function ChatDashboard() {
     const [messages, setMessages] = useState([]);
 
     const [question, setQuestion] = useState("");
+    const [expandedMessages, setExpandedMessages] = useState({});
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
 
@@ -128,6 +132,16 @@ function ChatDashboard() {
             behavior: "smooth"
         });
     }, [messages]);
+
+    // Automatically adjust question input height as text changes
+    useEffect(() => {
+        const textarea = questionInputRef.current;
+
+        if (textarea) {
+            textarea.style.height = "auto";
+            textarea.style.height = `${Math.min(textarea.scrollHeight, 150)}px`;
+        }
+    }, [question]);
 
     // ==========================================
     // CREATE NEW CHAT
@@ -335,10 +349,7 @@ function ChatDashboard() {
             setMessages(prev => [
                 ...prev,
                 data.user_message,
-                {
-                    ...data.assistant_message,
-                    sources: data.sources || []
-                }
+                data.assistant_message
             ]);
 
             // Refresh chat history
@@ -537,6 +548,27 @@ function ChatDashboard() {
 
     return (
         <div style={styles.container}>
+            <style>{`
+                * {
+                    scrollbar-width: thin;
+                    scrollbar-color: #475569 transparent;
+                    -ms-overflow-style: auto;
+                }
+                *::-webkit-scrollbar {
+                    width: 5px;
+                    height: 5px;
+                }
+                *::-webkit-scrollbar-track {
+                    background: transparent;
+                }
+                *::-webkit-scrollbar-thumb {
+                    background: #475569;
+                    border-radius: 10px;
+                }
+                *::-webkit-scrollbar-thumb:hover {
+                    background: #6366f1;
+                }
+            `}</style>
 
             {/* SIDEBAR */}
             <aside style={styles.sidebar}>
@@ -823,31 +855,60 @@ function ChatDashboard() {
                                             : "ASKWISE AI"}
                                     </div>
 
-                                    <div style={styles.messageContent}>
-                                        {message.content}
+                                    <div
+                                        style={{
+                                            ...styles.messageContent,
+                                            ...(message.role === "user" &&
+                                                (message.content || "").length > 400 &&
+                                                !expandedMessages[message.id]
+                                                ? styles.collapsedUserMessage
+                                                : {})
+                                        }}
+                                    >
+                                        {message.role === "assistant" ? (
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                                components={{
+                                                    table: ({ children }) => (
+                                                        <div style={{ overflowX: "auto", margin: "12px 0" }}>
+                                                            <table style={{ borderCollapse: "collapse", width: "100%" }}>
+                                                                {children}
+                                                            </table>
+                                                        </div>
+                                                    ),
+                                                    th: ({ children }) => (
+                                                        <th style={{ border: "1px solid #475569", padding: "8px", textAlign: "left" }}>
+                                                            {children}
+                                                        </th>
+                                                    ),
+                                                    td: ({ children }) => (
+                                                        <td style={{ border: "1px solid #475569", padding: "8px", textAlign: "left" }}>
+                                                            {children}
+                                                        </td>
+                                                    )
+                                                }}
+                                            >
+                                                {message.content || ""}
+                                            </ReactMarkdown>
+                                        ) : (
+                                            message.content
+                                        )}
                                     </div>
 
-                                    {/* PDF SOURCES */}
-                                    {message.role === "assistant" &&
-                                        message.sources?.length > 0 && (
-                                            <div style={styles.sources}>
-                                                <strong>Sources</strong>
-
-                                                {message.sources.map(
-                                                    (source, index) => (
-                                                        <div
-                                                            key={index}
-                                                            style={styles.sourceItem}
-                                                        >
-                                                            📄 {source.source || "Document"}
-                                                            {source.page
-                                                                ? ` — Page ${source.page}`
-                                                                : ""}
-                                                        </div>
-                                                    )
-                                                )}
-                                            </div>
+                                    {message.role === "user" &&
+                                        (message.content || "").length > 400 && (
+                                            <button
+                                                type="button"
+                                                style={styles.readMoreButton}
+                                                onClick={() => setExpandedMessages(prev => ({
+                                                    ...prev,
+                                                    [message.id]: !prev[message.id]
+                                                }))}
+                                            >
+                                                {expandedMessages[message.id] ? "Show less" : "Show more"}
+                                            </button>
                                         )}
+
                                 </div>
                             ))}
 
@@ -871,8 +932,8 @@ function ChatDashboard() {
                         style={styles.inputForm}
                         onSubmit={sendQuestion}
                     >
-                        <input
-                            type="text"
+                        <textarea
+                            ref={questionInputRef}
                             placeholder={
                                 activeChat
                                     ? "Ask anything about your documents..."
@@ -880,7 +941,14 @@ function ChatDashboard() {
                             }
                             value={question}
                             onChange={e => setQuestion(e.target.value)}
+                            onKeyDown={e => {
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                    e.preventDefault();
+                                    sendQuestion(e);
+                                }
+                            }}
                             disabled={!activeChat || loading}
+                            rows={1}
                             style={styles.questionInput}
                         />
 
@@ -1314,7 +1382,38 @@ const styles = {
 
     userMessage: {
         background: "#1e293b",
-        marginLeft: "12%"
+        display: "flex",
+        flexDirection: "column",
+        width: "fit-content",
+        maxWidth: "70%",
+        boxSizing: "border-box",
+        marginLeft: "auto",
+        marginRight: "0",
+        padding: "12px 16px",
+        whiteSpace: "pre-wrap",
+        overflowWrap: "anywhere",
+        height: "auto"
+    },
+
+    collapsedUserMessage: {
+        display: "-webkit-box",
+        WebkitBoxOrient: "vertical",
+        WebkitLineClamp: 5,
+        overflow: "hidden"
+    },
+
+    readMoreButton: {
+        display: "block",
+        alignSelf: "flex-start",
+        marginTop: "8px",
+        marginLeft: "0",
+        padding: 0,
+        background: "transparent",
+        border: "none",
+        color: "#a5b4fc",
+        fontSize: "12px",
+        fontWeight: "600",
+        cursor: "pointer"
     },
 
     assistantMessage: {
@@ -1334,18 +1433,6 @@ const styles = {
         fontSize: "14px"
     },
 
-    sources: {
-        marginTop: "15px",
-        paddingTop: "12px",
-        borderTop: "1px solid #475569",
-        fontSize: "12px"
-    },
-
-    sourceItem: {
-        marginTop: "7px",
-        color: "#cbd5e1"
-    },
-
     loadingText: {
         color: "#a5b4fc",
         padding: "12px"
@@ -1360,6 +1447,7 @@ const styles = {
         maxWidth: "900px",
         margin: "0 auto",
         display: "flex",
+        alignItems: "flex-end",
         gap: "10px",
         background: "#172033",
         border: "1px solid #475569",
@@ -1375,7 +1463,13 @@ const styles = {
         border: "none",
         outline: "none",
         padding: "10px",
-        fontSize: "14px"
+        fontSize: "14px",
+        resize: "none",
+        overflowY: "auto",
+        minHeight: "22px",
+        maxHeight: "150px",
+        lineHeight: 1.5,
+        boxSizing: "border-box"
     },
 
     sendButton: {
@@ -1384,6 +1478,11 @@ const styles = {
         border: "none",
         borderRadius: "8px",
         padding: "0 22px",
+        height: "44px",
+        minHeight: "44px",
+        flexShrink: 0,
+        alignSelf: "flex-end",
+        whiteSpace: "nowrap",
         cursor: "pointer",
         fontWeight: "bold"
     },

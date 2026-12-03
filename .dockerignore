@@ -1,4 +1,3 @@
-
 # ==============================
 # Environment variables / Secrets
 # ==============================
@@ -9,6 +8,7 @@
 # ==============================
 # Python Virtual Environment
 # ==============================
+.RMySQLvenv/
 Rvenv/
 venv/
 .venv/

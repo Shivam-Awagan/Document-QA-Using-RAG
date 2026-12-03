@@ -4,13 +4,13 @@
 # ==============================
 .env
 .env.*
-!.env_example
 !.env.example
 
 # ==============================
 # Python Virtual Environment
 # ==============================
 .Rvenv/
+.RMySQLvenv/
 Rvenv/
 venv/
 .venv/

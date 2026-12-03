@@ -33,7 +33,7 @@ class RenameChatRequest(BaseModel):
 
 class CreateMessageRequest(BaseModel):
     content: str = Field(min_length=1)
-
+    response_language: str = Field(default="English")
 
 # ==========================================
 # HELPER FUNCTION
@@ -351,7 +351,8 @@ def ask_question(
         result = request.app.state.rag_pipeline.ask(
             question=question,
             namespace=namespace,
-            source_filter=source_filter
+            source_filter=source_filter,
+            response_language=request_data.response_language
         )
 
         answer = result["answer"]

@@ -1,22 +1,24 @@
+
 services:
-  # PostgreSQL database for users, chats, messages, and document metadata
-  postgres:
-    image: postgres:16
-    container_name: askwise-postgres
+  # MySQL database for users, chats, messages, and document metadata
+  mysql:
+    image: mysql:8.4
+    container_name: askwise-mysql
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-rag_app}
-      POSTGRES_USER: ${POSTGRES_USER:-rag_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your .env file}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-rag_app}
+      MYSQL_USER: ${MYSQL_USER:-rag_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in your .env file}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in your .env file}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
     ports:
-      - "5432:5432"
+      - "3306:3306"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rag_user} -d ${POSTGRES_DB:-rag_app}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   # FastAPI backend
   backend:
@@ -28,13 +30,13 @@ services:
     env_file:
       - .env
     environment:
-      # Inside Docker, connect to the PostgreSQL service by its service name.
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-rag_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-rag_app}
+      # Inside Docker, connect to the MySQL service by its service name.
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-rag_user}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-rag_app}
       PORT: 8000
     ports:
       - "8000:8000"
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
     volumes:
       # Persist uploaded PDFs outside the backend container.
@@ -59,5 +61,5 @@ services:
       - backend
 
 volumes:
-  postgres_data:
+  mysql_data:
   frontend_node_modules:

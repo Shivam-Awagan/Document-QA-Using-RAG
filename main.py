@@ -193,7 +193,7 @@ async def ingest(
             with dest.open("wb") as file:
                 shutil.copyfileobj(upload.file, file)
 
-            # Save document metadata in PostgreSQL
+            # Save document metadata in MySQL
             document = Document(
                 user_id=current_user.id,
                 filename=original_filename,
