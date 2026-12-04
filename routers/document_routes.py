@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from database.db import get_db
@@ -50,7 +51,62 @@ def get_documents(
 
 
 # ==========================================
-# 2. DELETE USER DOCUMENT
+# 2. PREVIEW USER DOCUMENT
+# ==========================================
+
+@router.get("/{document_id}/preview")
+def preview_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+
+    # Find document belonging to the logged-in user
+    document = db.query(Document).filter(
+        Document.id == document_id,
+        Document.user_id == current_user.id
+    ).first()
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
+
+    # Only preview completed documents
+    if document.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail="Document is not ready for preview."
+        )
+
+    # Resolve the saved file path safely
+    file_path = (UPLOAD_DIR / document.storage_key).resolve()
+    upload_root = UPLOAD_DIR.resolve()
+
+    if not file_path.is_relative_to(upload_root):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid document storage path."
+        )
+
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Uploaded PDF file not found."
+        )
+
+    # Return PDF for inline browser preview
+    return FileResponse(
+        path=file_path,
+        media_type="application/pdf",
+        filename=document.filename,
+        content_disposition_type="inline"
+    )
+
+
+# ==========================================
+# 3. DELETE USER DOCUMENT
 # ==========================================
 
 @router.delete("/{document_id}")
@@ -105,7 +161,7 @@ def delete_document(
         if file_path.exists():
             file_path.unlink()
 
-        # Delete document record from MySQL
+        # Delete document record from database
         db.delete(document)
         db.commit()
 

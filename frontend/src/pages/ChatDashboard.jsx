@@ -3,6 +3,14 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Document, Page, pdfjs } from "react-pdf";
+import "react-pdf/dist/Page/AnnotationLayer.css";
+import "react-pdf/dist/Page/TextLayer.css";
+
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+    "pdfjs-dist/build/pdf.worker.min.mjs",
+    import.meta.url
+).toString();
 
 const API_URL = "http://localhost:8000";
 
@@ -11,6 +19,8 @@ function ChatDashboard() {
     const fileInputRef = useRef(null);
     const messagesEndRef = useRef(null);
     const questionInputRef = useRef(null);
+    const pdfScrollRef = useRef(null);
+    const pdfPageRefs = useRef([]);
 
     // Application states
     const [chats, setChats] = useState([]);
@@ -30,6 +40,12 @@ function ChatDashboard() {
     const [documents, setDocuments] = useState([]);
     const [loadingDocuments, setLoadingDocuments] = useState(false);
     const [deletingDocumentId, setDeletingDocumentId] = useState(null);
+    const [previewDocument, setPreviewDocument] = useState(null);
+    const [previewPageNumber, setPreviewPageNumber] = useState(1);
+    const [previewNumPages, setPreviewNumPages] = useState(0);
+    const [previewScale, setPreviewScale] = useState(0.8);
+    const [previewRotation, setPreviewRotation] = useState(0);
+    const [showPdfText, setShowPdfText] = useState(true);
 
     // ==========================================
     // LOAD USER CHATS
@@ -442,6 +458,44 @@ function ChatDashboard() {
     };
 
     // ==========================================
+    // PREVIEW UPLOADED DOCUMENT
+    // ==========================================
+
+    const previewDocumentFile = async (documentId, filename) => {
+        setError("");
+
+        try {
+            const response = await fetch(
+                `${API_URL}/api/documents/${documentId}/preview`,
+                { credentials: "include" }
+            );
+
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.detail || "Unable to preview document.");
+            }
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            setPreviewDocument({ url, filename });
+            setPreviewPageNumber(1);
+            setPreviewNumPages(0);
+            setPreviewRotation(0);
+            setPreviewScale(0.8);
+            pdfPageRefs.current = [];
+        } catch (err) {
+            setError(err.message);
+        }
+    };
+
+    const closeDocumentPreview = () => {
+        if (previewDocument?.url) {
+            URL.revokeObjectURL(previewDocument.url);
+        }
+        setPreviewDocument(null);
+    };
+
+    // ==========================================
     // DELETE UPLOADED DOCUMENT
     // ==========================================
 
@@ -664,6 +718,15 @@ function ChatDashboard() {
                                     </div>
 
                                     <button
+                                        title="Preview document"
+                                        style={{ ...styles.documentDeleteButton, color: "#a5b4fc" }}
+                                        onClick={() => previewDocumentFile(document.id, document.filename)}
+                                        disabled={document.status !== "completed"}
+                                    >
+                                        View
+                                    </button>
+
+                                    <button
                                         title="Delete document"
                                         style={styles.documentDeleteButton}
                                         onClick={() => deleteDocument(document.id, document.filename)}
@@ -731,7 +794,7 @@ function ChatDashboard() {
             </aside>
 
             {/* MAIN DASHBOARD */}
-            <main style={styles.main}>
+            <main style={{ ...styles.main, marginRight: previewDocument ? "44vw" : 0 }}>
 
                 {/* HEADER */}
                 <header style={styles.header}>
@@ -967,6 +1030,143 @@ function ChatDashboard() {
                     </p>
 
                 </footer>
+
+                {previewDocument && (
+                    <div style={styles.previewOverlay}>
+                        <div className="pdf-preview-modal" style={styles.previewModal}>
+                            <div style={styles.previewHeader}>
+                                <strong>{previewDocument.filename}</strong>
+                                <button onClick={closeDocumentPreview} style={styles.previewCloseButton} aria-label="Close PDF preview">
+                                    ×
+                                </button>
+                            </div>
+
+                            <div style={styles.pdfToolbar}>
+                                <div style={styles.pdfPageIndicator}>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max={previewNumPages || 1}
+                                        value={previewPageNumber}
+                                        aria-label="PDF page number"
+                                        title="Enter a page number and press Enter"
+                                        style={styles.pdfPageInput}
+                                        onChange={event => {
+                                            const value = event.target.value;
+                                            if (value === "") {
+                                                setPreviewPageNumber("");
+                                                return;
+                                            }
+                                            setPreviewPageNumber(Math.max(1, Math.min(previewNumPages || 1, Number(value))));
+                                        }}
+                                        onKeyDown={event => {
+                                            if (event.key === "Enter") {
+                                                const page = Math.max(1, Math.min(previewNumPages || 1, Number(previewPageNumber) || 1));
+                                                pdfPageRefs.current[page - 1]?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                                setPreviewPageNumber(page);
+                                                event.currentTarget.blur();
+                                            }
+                                        }}
+                                        onBlur={() => {
+                                            const page = Math.max(1, Math.min(previewNumPages || 1, Number(previewPageNumber) || 1));
+                                            setPreviewPageNumber(page);
+                                            pdfPageRefs.current[page - 1]?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                        }}
+                                    />
+                                    <span>/ {previewNumPages || 0}</span>
+                                </div>
+                                <span style={styles.pdfZoomDisplay} title="Hold Ctrl and scroll to zoom">
+                                    {Math.round(previewScale * 100)}%
+                                </span>
+                                <span style={styles.pdfToolbarSpacer} />
+                                <button
+                                    style={styles.pdfIconButton}
+                                    title="Download PDF"
+                                    aria-label="Download PDF"
+                                    onClick={() => {
+                                        const downloadLink = document.createElement("a");
+                                        downloadLink.href = previewDocument.url;
+                                        downloadLink.download = previewDocument.filename;
+                                        document.body.appendChild(downloadLink);
+                                        downloadLink.click();
+                                        downloadLink.remove();
+                                    }}
+                                >
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <path d="m7 10 5 5 5-5M12 15V3" />
+                                    </svg>
+                                </button>
+                                <button
+                                    style={styles.pdfIconButton}
+                                    title="Toggle fullscreen"
+                                    aria-label="Toggle fullscreen"
+                                    onClick={() => {
+                                        const viewer = document.querySelector(".pdf-preview-modal");
+                                        if (!document.fullscreenElement) {
+                                            viewer?.requestFullscreen?.();
+                                        } else {
+                                            document.exitFullscreen?.();
+                                        }
+                                    }}
+                                >
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <div
+                                style={styles.pdfDocumentScroll}
+                                ref={pdfScrollRef}
+                                onWheel={event => {
+                                    // Normal wheel scrolls the PDF; Ctrl/Command + wheel zooms.
+                                    if (event.ctrlKey || event.metaKey) {
+                                        event.preventDefault();
+                                        const delta = event.deltaY < 0 ? 0.1 : -0.1;
+                                        setPreviewScale(scale => Math.max(0.4, Math.min(2.5, +(scale + delta).toFixed(1))));
+                                    }
+                                }}
+                                onScroll={event => {
+                                    const pages = pdfPageRefs.current;
+                                    const containerTop = event.currentTarget.getBoundingClientRect().top;
+                                    let visiblePage = 1;
+                                    pages.forEach((pageElement, index) => {
+                                        if (pageElement && pageElement.getBoundingClientRect().top <= containerTop + 40) visiblePage = index + 1;
+                                    });
+                                    if (visiblePage !== previewPageNumber) setPreviewPageNumber(visiblePage);
+                                }}
+                            >
+                                <Document
+                                    file={previewDocument.url}
+                                    onLoadSuccess={({ numPages }) => {
+                                        setPreviewNumPages(numPages);
+                                        pdfPageRefs.current = new Array(numPages);
+                                    }}
+                                    onLoadError={error => setError(`Unable to load PDF: ${error.message}`)}
+                                    loading={<p style={styles.pdfLoading}>Loading PDF...</p>}
+                                    error={<p style={styles.pdfLoading}>Unable to display this PDF.</p>}
+                                >
+                                    {Array.from(new Array(previewNumPages), (_, index) => (
+                                        <div
+                                            key={`pdf-page-${index + 1}`}
+                                            ref={element => { pdfPageRefs.current[index] = element; }}
+                                            style={styles.pdfPageWrapper}
+                                        >
+                                            <Page
+                                                pageNumber={index + 1}
+                                                scale={previewScale}
+                                                rotate={previewRotation}
+                                                renderTextLayer={showPdfText}
+                                                renderAnnotationLayer
+                                            />
+                                        </div>
+                                    ))}
+                                </Document>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
             </main>
         </div>
@@ -1250,6 +1450,150 @@ const styles = {
         border: "none",
         textAlign: "left",
         cursor: "pointer"
+    },
+
+    previewOverlay: {
+        position: "fixed",
+        top: "6vh",
+        right: "1.5vw",
+        bottom: "6vh",
+        width: "42vw",
+        maxWidth: "640px",
+        background: "#111827",
+        display: "flex",
+        justifyContent: "stretch",
+        alignItems: "stretch",
+        zIndex: 1000,
+        border: "1px solid #374151",
+        borderRadius: "10px",
+        boxShadow: "-12px 0 30px rgba(0, 0, 0, 0.25)",
+        overflow: "hidden"
+    },
+
+    previewModal: {
+        width: "100%",
+        height: "100%",
+        background: "#111827",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden"
+    },
+
+    previewHeader: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: "12px 16px",
+        borderBottom: "1px solid #374151"
+    },
+
+    previewCloseButton: {
+        background: "transparent",
+        color: "white",
+        border: "none",
+        fontSize: "24px",
+        cursor: "pointer"
+    },
+
+    pdfToolbar: {
+        height: "48px",
+        minHeight: "48px",
+        flex: "0 0 48px",
+        boxSizing: "border-box",
+        width: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: "12px",
+        padding: "5px 12px",
+        background: "#111827",
+        color: "white",
+        borderBottom: "1px solid #374151",
+        position: "relative",
+        zIndex: 5
+    },
+
+    pdfPageIndicator: {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "6px",
+        color: "white",
+        fontSize: "13px",
+        whiteSpace: "nowrap"
+    },
+
+    pdfPageInput: {
+        width: "42px",
+        height: "28px",
+        boxSizing: "border-box",
+        border: "1px solid #4b5563",
+        borderRadius: "6px",
+        background: "#374151",
+        color: "white",
+        textAlign: "center",
+        fontSize: "13px",
+        outline: "none"
+    },
+
+    pdfZoomDisplay: {
+        minWidth: "52px",
+        padding: "6px 10px",
+        borderRadius: "18px",
+        background: "#374151",
+        color: "white",
+        fontSize: "13px",
+        textAlign: "center",
+        fontVariantNumeric: "tabular-nums"
+    },
+
+    pdfIconButton: {
+        width: "36px",
+        height: "36px",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        border: "none",
+        borderRadius: "50%",
+        background: "#374151",
+        color: "white",
+        cursor: "pointer",
+        flex: "0 0 36px"
+    },
+
+    pdfToolbarSpacer: {
+        flex: "1 1 auto"
+    },
+
+    pdfPageWrapper: {
+        display: "flex",
+        justifyContent: "center",
+        marginBottom: "12px"
+    },
+
+    pdfToolbarDivider: {
+        height: "22px",
+        borderLeft: "1px solid #6b7280",
+        margin: "0 4px"
+    },
+
+    pdfDocumentScroll: {
+        flex: "1 1 auto",
+        minHeight: 0,
+        minWidth: 0,
+        overflowY: "scroll",
+        overflowX: "auto",
+        scrollbarWidth: "thin",
+        scrollbarColor: "#475569 transparent",
+        background: "#525659",
+        display: "block",
+        padding: "14px 8px",
+        overscrollBehavior: "contain"
+    },
+
+    pdfLoading: {
+        color: "white",
+        padding: "20px",
+        textAlign: "center"
     },
 
     main: {
