@@ -1,6 +1,4 @@
-
 services:
-  # FastAPI backend
   backend:
     build:
       context: .
@@ -12,7 +10,7 @@ services:
       - .env
 
     environment:
-      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-rag_user}:${MYSQL_PASSWORD}@host.docker.internal:3306/${MYSQL_DATABASE:-rag_app}
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-rag_user}:${MYSQL_PASSWORD}@rag-mysql:3306/${MYSQL_DATABASE:-rag_app}
       PORT: 8000
       FRONTEND_ORIGINS: http://localhost:3000
 
@@ -22,17 +20,23 @@ services:
     volumes:
       - ./data:/app/data
 
-  # React frontend
+    networks:
+      - default
+      - rag-network
+
   frontend:
+    # Keep your existing frontend configuration unchanged
     build:
       context: ./frontend
       dockerfile: Dockerfile
     image: rag-frontend:latest
     container_name: askwise-frontend
     restart: unless-stopped
-
     ports:
       - "3000:80"
-
     depends_on:
       - backend
+
+networks:
+  rag-network:
+    external: true
