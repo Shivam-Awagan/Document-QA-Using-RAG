@@ -43,7 +43,7 @@ function Signup() {
         try {
             // Connect to FastAPI signup endpoint
             const response = await fetch(
-                "http://localhost:8000/api/auth/signup",
+               `${import.meta.env.VITE_API_BASE_URL || ""}/api/auth/signup`,
                 {
                     method: "POST",
                     headers: {

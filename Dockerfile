@@ -14,8 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Python deps first (better layer caching on rebuilds)
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
+# Install PyTorch and project dependencies
+RUN pip install --no-cache-dir --default-timeout=100 torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir --default-timeout=100 -r requirements.txt
 # Copy application code
 COPY . .
 
